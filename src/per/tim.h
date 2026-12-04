@@ -12,6 +12,12 @@ namespace daisy
  ** Supports general-function TIM peripherals:
  ** - TIM2, TIM3, TIM4, TIM5
  **
+ ** As well as basic (general-purpose compatible) usage of the advanced TIM peripherals:
+ ** - TIM1, TIM8
+ ** These are clocked from APB2 rather than APB1. Advanced-specific features
+ ** (repetition counter, complementary outputs, dead-time, break inputs) are not
+ ** configured here, and only the update interrupt is used for callbacks.
+ **
  ** DaisySeed, and many internal peripherals utilize TIM2 for timing/delay purposes.
  ** It is configured to be at the maximum frequency: typically 200MHz or 240MHz (boost) 
  ** for measuring/delaying for very short periods. 
@@ -33,7 +39,7 @@ namespace daisy
  **     - PWM, etc.
  **     - InputCapture/OutputCompare, etc.
  ** @todo HRTIM
- ** @todo Advanced timers (TIM1/TIM8)
+ ** @todo Advanced timer features (TIM1/TIM8): repetition counter, break, dead-time, etc.
  ** */
 class TimerHandle
 {
@@ -51,6 +57,8 @@ class TimerHandle
             TIM_3,     /**< 16-bit counter */
             TIM_4,     /**< 16-bit counter */
             TIM_5,     /**< 32-bit counter*/
+            TIM_1,     /**< 16-bit counter (advanced timer, APB2) */
+            TIM_8,     /**< 16-bit counter (advanced timer, APB2) */
         };
 
         /** @brief Direction of the auto-reload counter. 
@@ -67,7 +75,7 @@ class TimerHandle
         CounterDir dir;    /**< Counter direction */
 
         /** @brief period in ticks at TIM frequency that counter will reset based on dir
-         *  @note TIM3 and TIM4 are both 16-bit timers. So the period maximum is 0xffff.
+         *  @note TIM1, TIM3, TIM4, and TIM8 are 16-bit timers. So the period maximum is 0xffff.
         */
         uint32_t period;
         bool     enable_irq; /**< Enable interrupt for user based callback */

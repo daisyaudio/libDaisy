@@ -66,7 +66,9 @@ static void Error_Handler()
 
 // Global References
 
-static TimerHandle::Impl tim_handles[4];
+static constexpr int kNumTimHandles = 6;
+
+static TimerHandle::Impl tim_handles[kNumTimHandles];
 
 /** @brief returns a poitner to the private implementation object associated
  *   with the peripheral instance (register base address)
@@ -75,7 +77,7 @@ static TimerHandle::Impl tim_handles[4];
 static TimerHandle::Impl* get_tim_impl_from_instance(TIM_TypeDef* per_instance)
 {
     /** Check each impl */
-    for(int i = 0; i < 4; i++)
+    for(int i = 0; i < kNumTimHandles; i++)
     {
         TimerHandle::Impl* p = &tim_handles[i];
         if(p->tim_hal_handle_.Instance == per_instance)
@@ -91,10 +93,10 @@ static TimerHandle::Impl* get_tim_impl_from_instance(TIM_TypeDef* per_instance)
 TimerHandle::Result TimerHandle::Impl::Init(const TimerHandle::Config& config)
 {
     const int tim_idx = int(config.periph);
-    if(tim_idx >= 4)
+    if(tim_idx >= kNumTimHandles)
         return TimerHandle::Result::ERR;
-    config_                   = config;
-    TIM_TypeDef* instances[4] = {TIM2, TIM3, TIM4, TIM5};
+    config_ = config;
+    TIM_TypeDef* instances[kNumTimHandles] = {TIM2, TIM3, TIM4, TIM5, TIM1, TIM8};
 
     // HAL Initialization
     tim_hal_handle_.Instance = instances[tim_idx];
@@ -117,6 +119,9 @@ TimerHandle::Result TimerHandle::Impl::Init(const TimerHandle::Config& config)
     tim_hal_handle_.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
 
     tim_hal_handle_.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+
+    // Only used by advanced timers (TIM1/TIM8): update event on every overflow
+    tim_hal_handle_.Init.RepetitionCounter = 0;
 
     // This function will call MspInit below
     if(HAL_TIM_Base_Init(&tim_hal_handle_) != HAL_OK)
@@ -200,7 +205,11 @@ uint32_t TimerHandle::Impl::GetFreq()
     // there is a switchable 1/2/4 prescalar available
     // that is not yet implemented.
     // Once it is, it should be taken into account here as well.
-    uint32_t clkfreq_hz = (System::GetPClk1Freq() * 2);
+    // Advanced timers (TIM1/TIM8) are on APB2, the rest are on APB1
+    const bool is_apb2 = tim_hal_handle_.Instance == TIM1
+                         || tim_hal_handle_.Instance == TIM8;
+    uint32_t clkfreq_hz
+        = (is_apb2 ? System::GetPClk2Freq() : System::GetPClk1Freq()) * 2;
     uint32_t hz         = clkfreq_hz / (tim_hal_handle_.Instance->PSC + 1);
     return hz;
 }
@@ -252,7 +261,7 @@ extern "C"
             = get_tim_impl_from_instance(tim_baseHandle->Instance);
         /** In the case of TIM6 (DAC usage) there will be no impl.
          *  The preceding enable_irq checks should be false
-         *  since the default constructor sets it that way 
+         *  since the default constructor sets it that way
          */
         TimerHandle::Config cfg;
         if(impl)
@@ -294,6 +303,24 @@ extern "C"
                 HAL_NVIC_EnableIRQ(TIM5_IRQn);
             }
         }
+        else if(tim_baseHandle->Instance == TIM1)
+        {
+            __HAL_RCC_TIM1_CLK_ENABLE();
+            if(cfg.enable_irq)
+            {
+                HAL_NVIC_SetPriority(TIM1_UP_IRQn, 0x0f, 0);
+                HAL_NVIC_EnableIRQ(TIM1_UP_IRQn);
+            }
+        }
+        else if(tim_baseHandle->Instance == TIM8)
+        {
+            __HAL_RCC_TIM8_CLK_ENABLE();
+            if(cfg.enable_irq)
+            {
+                HAL_NVIC_SetPriority(TIM8_UP_TIM13_IRQn, 0x0f, 0);
+                HAL_NVIC_EnableIRQ(TIM8_UP_TIM13_IRQn);
+            }
+        }
         else if(tim_baseHandle->Instance == TIM6)
         {
             __HAL_RCC_TIM6_CLK_ENABLE();
@@ -325,6 +352,16 @@ extern "C"
         {
             __HAL_RCC_TIM5_CLK_DISABLE();
             HAL_NVIC_DisableIRQ(TIM5_IRQn);
+        }
+        else if(tim_baseHandle->Instance == TIM1)
+        {
+            __HAL_RCC_TIM1_CLK_DISABLE();
+            HAL_NVIC_DisableIRQ(TIM1_UP_IRQn);
+        }
+        else if(tim_baseHandle->Instance == TIM8)
+        {
+            __HAL_RCC_TIM8_CLK_DISABLE();
+            HAL_NVIC_DisableIRQ(TIM8_UP_TIM13_IRQn);
         }
         else if(tim_baseHandle->Instance == TIM6)
         {
@@ -364,6 +401,18 @@ extern "C" void TIM4_IRQHandler(void)
 extern "C" void TIM5_IRQHandler(void)
 {
     HAL_TIM_IRQHandler(&tim_handles[(int)TimerHandle::Config::Peripheral::TIM_5]
+                            .tim_hal_handle_);
+}
+// Advanced timers have split IRQs; only the update IRQ is used here.
+extern "C" void TIM1_UP_IRQHandler(void)
+{
+    HAL_TIM_IRQHandler(&tim_handles[(int)TimerHandle::Config::Peripheral::TIM_1]
+                            .tim_hal_handle_);
+}
+/** Shared with TIM13, which is not currently supported by TimerHandle */
+extern "C" void TIM8_UP_TIM13_IRQHandler(void)
+{
+    HAL_TIM_IRQHandler(&tim_handles[(int)TimerHandle::Config::Peripheral::TIM_8]
                             .tim_hal_handle_);
 }
 
