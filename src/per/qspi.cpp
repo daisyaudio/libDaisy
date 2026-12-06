@@ -169,11 +169,14 @@ QSPIHandle::Result QSPIHandle::Impl::PreInit(uint32_t flash_size)
     // unnecessarily long delay just to make sure it's visible on the scope prior to init
     HAL_Delay(20);
 
+    // FlashSize is deliberately one size larger than the device: exact would
+    // be POSITION_VAL(flash_size) - 1.  See ES0392 2.7.5 (AXI stall on last
+    // byte).
     halqspi_.Instance                = QUADSPI;
     halqspi_.Init.ClockPrescaler     = 1;
     halqspi_.Init.FifoThreshold      = 1;
     halqspi_.Init.SampleShifting     = QSPI_SAMPLE_SHIFTING_NONE;
-    halqspi_.Init.FlashSize          = POSITION_VAL(flash_size) - 1;
+    halqspi_.Init.FlashSize          = POSITION_VAL(flash_size) - 1 + 1;
     halqspi_.Init.ChipSelectHighTime = QSPI_CS_HIGH_TIME_2_CYCLE;
     halqspi_.Init.FlashID            = QSPI_FLASH_ID_1;
     halqspi_.Init.DualFlash          = QSPI_DUALFLASH_DISABLE;
@@ -243,11 +246,14 @@ QSPIHandle::Result QSPIHandle::Impl::Init(const QSPIHandle::Config& config)
         PreInit(flash_size);
 
     // Round 2 initialization -- all pins will be used.
+    // FlashSize is deliberately one size larger than the device: exact would
+    // be POSITION_VAL(flash_size) - 1.  See ES0392 2.7.5 (AXI stall on last
+    // byte).
     halqspi_.Instance                = QUADSPI;
     halqspi_.Init.ClockPrescaler     = 1;
     halqspi_.Init.FifoThreshold      = 1;
     halqspi_.Init.SampleShifting     = QSPI_SAMPLE_SHIFTING_NONE;
-    halqspi_.Init.FlashSize          = POSITION_VAL(flash_size) - 1;
+    halqspi_.Init.FlashSize          = POSITION_VAL(flash_size) - 1 + 1;
     halqspi_.Init.ChipSelectHighTime = QSPI_CS_HIGH_TIME_2_CYCLE;
     halqspi_.Init.FlashID            = QSPI_FLASH_ID_1;
     halqspi_.Init.DualFlash          = QSPI_DUALFLASH_DISABLE;
