@@ -155,7 +155,9 @@ SdramHandle::Result SdramHandle::DeviceInit()
     HAL_SDRAM_SendCommand(&dsy_sdram.hsdram, &Command, 0x1000);
 
     //HAL_SDRAM_ProgramRefreshRate(hsdram, 0x56A - 20);
-    HAL_SDRAM_ProgramRefreshRate(&dsy_sdram.hsdram, 0x81A - 20);
+    // 64 ms tREF / 8192 rows * 100 MHz SDCLK = 781; RM0433 subtracts 20.
+    // Same tREF on both the AS4C16M32MSA and the IS42SM32160E.
+    HAL_SDRAM_ProgramRefreshRate(&dsy_sdram.hsdram, 781 - 20);
     return Result::OK;
 }
 
