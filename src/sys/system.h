@@ -226,6 +226,19 @@ class System
      */
     static constexpr uint32_t kQspiBootloaderOffset = 0x40000U;
 
+    /** Makes the last 32 bytes of the QSPI region declared in
+     *  QUADSPI->DCR.FSIZE inaccessible (no access, execute never) through
+     *  MPU region 15.  Reading the last byte of that region twice stalls
+     *  the AXI bus until reset (STM32H750 errata ES0392 2.7.5), and the
+     *  core can make such reads speculatively as well as explicitly.
+     *  The guarded address follows FSIZE, so it remains correct whoever
+     *  configured the QSPI (this library or the Daisy bootloader).
+     *  Does nothing while the QSPI is not clocked and enabled, as FSIZE
+     *  is not yet meaningful.  Safe to call more than once; called from
+     *  System::Init and QSPIHandle::Init.
+     */
+    static void ConfigureQspiStallGuard();
+
   private:
     void   ConfigureClocks();
     void   ConfigureMpu();
