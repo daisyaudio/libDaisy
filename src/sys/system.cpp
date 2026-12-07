@@ -556,6 +556,42 @@ void System::ConfigureMpu()
     HAL_MPU_ConfigRegion(&MPU_InitStruct);
 
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+
+    // Only takes effect when the QSPI is already running here, i.e. when
+    // the program was launched from QSPI by the Daisy bootloader;
+    // otherwise QSPIHandle::Init installs it.
+    ConfigureQspiStallGuard();
+}
+
+void System::ConfigureQspiStallGuard()
+{
+    if(!(RCC->AHB3ENR & RCC_AHB3ENR_QSPIEN) || !(QUADSPI->CR & QUADSPI_CR_EN))
+        return;
+
+    // The declared region is 2^(FSIZE + 1) bytes.  Beyond 256MB its last
+    // byte lies outside the QSPI window, so there is nothing to guard.
+    const uint32_t fsize
+        = (QUADSPI->DCR & QUADSPI_DCR_FSIZE_Msk) >> QUADSPI_DCR_FSIZE_Pos;
+    if(fsize > 27)
+        return;
+    const uint32_t last_line = QSPI_BASE + (1UL << (fsize + 1)) - 32;
+
+    MPU_Region_InitTypeDef MPU_InitStruct;
+    MPU_InitStruct.Enable           = MPU_REGION_ENABLE;
+    MPU_InitStruct.Number           = MPU_REGION_NUMBER15; // wins any overlap
+    MPU_InitStruct.BaseAddress      = last_line;
+    MPU_InitStruct.Size             = MPU_REGION_SIZE_32B;
+    MPU_InitStruct.SubRegionDisable = 0x00;
+    MPU_InitStruct.AccessPermission = MPU_REGION_NO_ACCESS;
+    MPU_InitStruct.DisableExec      = MPU_INSTRUCTION_ACCESS_DISABLE;
+    MPU_InitStruct.TypeExtField     = MPU_TEX_LEVEL0;
+    MPU_InitStruct.IsCacheable      = MPU_ACCESS_NOT_CACHEABLE;
+    MPU_InitStruct.IsBufferable     = MPU_ACCESS_NOT_BUFFERABLE;
+    MPU_InitStruct.IsShareable      = MPU_ACCESS_NOT_SHAREABLE;
+
+    HAL_MPU_Disable();
+    HAL_MPU_ConfigRegion(&MPU_InitStruct);
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 }
 
 uint32_t System::GetSysClkFreq()

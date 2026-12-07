@@ -282,6 +282,9 @@ QSPIHandle::Result QSPIHandle::Impl::Init(const QSPIHandle::Config& config)
     }
     init_state_ = InitState::Ready;
 
+    // FSIZE is now set: fence off the erratum's stall byte at its end
+    System::ConfigureQspiStallGuard();
+
     return QSPIHandle::Result::OK;
 }
 
