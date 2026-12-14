@@ -8,7 +8,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 
 # Declare our project
-project(libDaisy VERSION 7.0.1)
+project(libDaisy VERSION 9.0.0)
 
 # Append our /cmake to the module path
 # This allows us to use DaisyProject as `include(DaisyProject)`
