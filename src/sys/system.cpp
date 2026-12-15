@@ -400,6 +400,8 @@ void System::ConfigureClocks()
     switch(cfg_.cpu_freq)
     {
         case Config::SysClkFreq::FREQ_480MHZ:
+            // SYSCFG must be clocked or the ODEN write in the next macro is dropped
+            __HAL_RCC_SYSCFG_CLK_ENABLE();
             __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
             plln_val      = 240;
             flash_latency = FLASH_LATENCY_4;
