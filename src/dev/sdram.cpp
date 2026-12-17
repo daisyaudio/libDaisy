@@ -81,13 +81,16 @@ SdramHandle::Result SdramHandle::PeriphInit()
     dsy_sdram.hsdram.Init.ReadBurst       = FMC_SDRAM_RBURST_ENABLE;
     dsy_sdram.hsdram.Init.ReadPipeDelay   = FMC_SDRAM_RPIPE_DELAY_0;
     /* SdramTiming */
+    // tRP = tRCD = 18 ns on both the AS4C16M32MSA and IS42SM32160E: 2 SDCLK at
+    // 10 ns.  RCDDelay is 3, not 2: while TWR > TRCD the FMC substitutes
+    // TWR + 1 for TRCD (RM0433), so 2 would really run as 4.  3 is fastest.
     SdramTiming.LoadToActiveDelay    = 2;
     SdramTiming.ExitSelfRefreshDelay = 7;
     SdramTiming.SelfRefreshTime      = 4;
     SdramTiming.RowCycleDelay        = 8; // started at 7
     SdramTiming.WriteRecoveryTime    = 3;
-    SdramTiming.RPDelay              = 16;
-    SdramTiming.RCDDelay             = 10; // started at 2
+    SdramTiming.RPDelay              = 2;
+    SdramTiming.RCDDelay             = 3;
     //    SdramTiming.LoadToActiveDelay = 16;
     //    SdramTiming.ExitSelfRefreshDelay = 16;
     //    SdramTiming.SelfRefreshTime = 16;
