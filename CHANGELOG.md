@@ -4,6 +4,10 @@
 
 <!-- Add new changes here! -->
 
+### Bug Fixes
+
+- Removed the `DISCARD` blocks that made CMake builds link full newlib's `libc.a` alongside newlib-nano. (#715)
+
 ## v9.0.0
 
 ### Features
