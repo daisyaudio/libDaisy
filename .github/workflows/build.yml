@@ -39,9 +39,9 @@ jobs:
       with:
         release: '9-2019-q4'
     - name: Setup python
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v5
       with:
-        python-version: 3.8
+        python-version: '3.14'
     - name: Build Library
       run: make -j
     - name: Build Examples
@@ -61,7 +61,8 @@ jobs:
         submodules: recursive
 
     - name: Setup arm-none-eabi-gcc
-      uses: carlosperate/arm-none-eabi-gcc-action@v1
+      # temporary: fixed version until latest release fixes issues with 'latest'
+      uses: carlosperate/arm-none-eabi-gcc-action@v1.13.0
       with:
         release: ${{ matrix.version }}
 
