@@ -1,5 +1,6 @@
 #include "per/sai.h"
 #include "daisy_core.h"
+#include "sys/system.h"
 
 namespace daisy
 {
@@ -38,6 +39,11 @@ class SaiHandle::Impl
 
     /** Offset stored for weird inter-SAI stuff.*/
     size_t dma_offset;
+
+    /** When the clocks last stopped (System::GetUs), for the minimum
+     *  clocks-off time in StartDmaTransfer(). */
+    bool     stopped_;
+    uint32_t stop_us_;
 
     /** Callback that dispatches user callback from Cplt and HalfCplt DMA Callbacks */
     void InternalCallback(size_t offset);
@@ -309,6 +315,20 @@ SaiHandle::Impl::StartDmaTransfer(int32_t*                       buffer_rx,
                                   size_t                         size,
                                   SaiHandle::CallbackFunctionPtr callback)
 {
+    // Keep the clocks off for a minimum time between a stop and the next
+    // start. A codec clocked from BCLK alone (the Seed3's TAC5242) can miss
+    // a short gap and come back with the wrong clock configuration until the
+    // next restart. Measured on a Seed3: restarts at the same sample rate
+    // with the clocks off about 0.2-0.4 ms often failed; none did with
+    // 0.6 ms or more. Costs nothing unless the restart comes within this
+    // time of the stop.
+    static constexpr uint32_t kMinClocksOffUs = 2000;
+    if(stopped_)
+    {
+        while(System::GetUs() - stop_us_ < kMinClocksOffUs) {}
+        stopped_ = false;
+    }
+
     buff_rx_   = buffer_rx;
     buff_tx_   = buffer_tx;
     buff_size_ = size;
@@ -582,7 +602,10 @@ SaiHandle::Result SaiHandle::StartDma(int32_t*            buffer_rx,
 
 SaiHandle::Result SaiHandle::StopDma()
 {
-    return pimpl_->StopDmaTransfer();
+    const Result result = pimpl_->StopDmaTransfer();
+    pimpl_->stop_us_    = System::GetUs(); // clocks stopped
+    pimpl_->stopped_    = true;
+    return result;
 }
 
 float SaiHandle::GetSampleRate()
