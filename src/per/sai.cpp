@@ -351,10 +351,19 @@ SaiHandle::Impl::StartDmaTransfer(int32_t*                       buffer_rx,
 }
 SaiHandle::Result SaiHandle::Impl::StopDmaTransfer()
 {
-    HAL_StatusTypeDef status_a = HAL_SAI_DMAStop(&sai_a_handle_);
-    HAL_StatusTypeDef status_b = HAL_SAI_DMAStop(&sai_b_handle_);
-    return (status_a == HAL_OK && status_b == HAL_OK) ? Result::OK
-                                                      : Result::ERR;
+    // Stop the synchronous slave block before the master. A disabled block
+    // finishes the frame in progress first (RM0433, SAI_xCR1.SAIEN), so a
+    // slave disabled after its master has stopped can wait forever for a
+    // frame end. Measured on a Seed3: with the master's MCKDIV at 0 or 1
+    // (divide by 1; e.g. 192 kHz on the stock PLL3), every master-first stop
+    // left the slave enabled, and the next Init() failed in SAI_Disable.
+    const bool         a_is_master = config_.a_sync == Config::Sync::MASTER;
+    SAI_HandleTypeDef* first  = a_is_master ? &sai_b_handle_ : &sai_a_handle_;
+    SAI_HandleTypeDef* second = a_is_master ? &sai_a_handle_ : &sai_b_handle_;
+    HAL_StatusTypeDef  status_first  = HAL_SAI_DMAStop(first);
+    HAL_StatusTypeDef  status_second = HAL_SAI_DMAStop(second);
+    return (status_first == HAL_OK && status_second == HAL_OK) ? Result::OK
+                                                               : Result::ERR;
 }
 
 float SaiHandle::Impl::GetSampleRate()
